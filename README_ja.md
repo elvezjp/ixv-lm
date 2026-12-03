@@ -31,7 +31,7 @@
 
 > いずれにせよ、IXV-LMというのは、日本語入力にその生きる道を見つけたということで。（2026-11-24）
 
-学習マシン（M3 Ultra）で学習した文字単位の 0.1B と、Wikipedia から数えた辞書で、日本語入力「IXV かな漢字」が動いた（[ime/README.md](ime/README.md)）。AJIMEE-Bench（200 問）の 1 位の正解率は、辞書だけで 0.645、モデルで確かめると 0.730（2026-11-25）。重みと辞書は Wikipedia 由来なので、コードとは分けて、CC BY-SA 4.0 で Hugging Face の [elvezjp/IXV-LM-Kanji-0.1B](https://huggingface.co/elvezjp/IXV-LM-Kanji-0.1B) に置く（ゲート付き）。MIT で出せる版を作るかは、まだ決めていない。
+学習マシン（M3 Ultra）で学習した文字単位の 0.1B と、Wikipedia から数えた辞書で、日本語入力「IXV かな漢字」が動いた（[ime/README.md](ime/README.md)）。AJIMEE-Bench（200 問）の 1 位の正解率は、辞書だけで 0.645、モデルで確かめると 0.735、話し言葉の 293 文では 0.741（2026-12-03）。重みと辞書は Wikipedia 由来なので、コードとは分けて、CC BY-SA 4.0 で Hugging Face の [elvezjp/IXV-LM-Kanji-0.1B](https://huggingface.co/elvezjp/IXV-LM-Kanji-0.1B) に置く（ゲート付き）。MIT で出せる版を作るかは、まだ決めていない。
 
 ## できるようにすること
 
