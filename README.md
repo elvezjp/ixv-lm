@@ -36,7 +36,7 @@ Elvez set this direction: IXV-LM finds its use in Japanese text input.
 **IXV かな漢字** (IXV Kana-Kanji) is a macOS input method that runs on what this project trained: a 0.1B
 character-level model and a dictionary counted from Japanese Wikipedia. The dictionary builds a draft that matches the
 typed reading, and the model checks it. On AJIMEE-Bench (200 items) the top-1 accuracy is 0.645 with the dictionary
-alone and 0.730 with the model's check (2026-11-25).
+alone and 0.735 with the model's check; 0.741 on 293 spoken sentences (2026-12-03).
 
 - Code: [ime/](ime/README.md) (conversion server in Python, input method in Swift, built without Xcode)
 - Weights and dictionary: [elvezjp/IXV-LM-Kanji-0.1B](https://huggingface.co/elvezjp/IXV-LM-Kanji-0.1B) on Hugging
