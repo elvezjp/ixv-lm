@@ -139,7 +139,8 @@ azooKey（macOS 版）と Zenzai はお手本として読むだけで、コー�
 | 辞書の下書き（dict-v2）を段 1（ckpt-13000）が検算 | 0.685 | 0.042 |
 | 最新の Wikipedia で作り直した辞書（dict-v3）と段 1（kanji-char-0.1b-w2611） | 0.68 | 0.044 |
 | dict-v3 と、段 1 に話し言葉を追加学習したもの（kanji-char-0.1b-talk1、[記録](../experiments/20261125-kanji-talk/README.md)） | 0.705 | — |
-| dict-v3 と、全部を混ぜて最初から学習したもの（kanji-char-0.1b-talk-b1、[記録](../experiments/20261125-kanji-talk-b1/README.md)）、いま Hugging Face に置いている版 | **0.730** | **0.034** |
+| dict-v3 と、全部を混ぜて最初から学習したもの（kanji-char-0.1b-talk-b1、[記録](../experiments/20261125-kanji-talk-b1/README.md)）、いま Hugging Face に置いている版 | 0.730 | 0.034 |
+| dict-v3 と、国会会議録と FineWeb2 の文を足して学習した C1（kanji-char-0.1b-talk-c1、[記録](../experiments/20261126-kanji-new-text/README.md)）、いま変換サーバーで使っている版（Hugging Face は未公開） | **0.735** | **0.034** |
 
 - 辞書も AJIMEE-Bench も Wikipedia から作っている。問題の文そのものは辞書から外したが、同じ記事のほかの文は入っている。
 - 数とカタカナ語の重みは、AJIMEE-Bench の外れ方を見ながら決めた。この 200 問は、もう手つかずの物差しではない。
