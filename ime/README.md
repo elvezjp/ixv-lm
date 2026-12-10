@@ -123,6 +123,8 @@ azooKey（macOS 版）と Zenzai はお手本として読むだけで、コー�
 
 重みと辞書は `elvezjp/IXV-LM-Kanji-0.1B` に置く（2026-11-24 決定：名前はこれ、ゲート付き、まずプライベート）。いまは公開している（ゲート付き）。置いてあるのは、国会会議録と FineWeb2 の文も足して最初から学習した C1（[記録](../experiments/20261126-kanji-new-text/README.md)、2026-12-03 に置き換え）。その前は、全部のデータを混ぜて最初から学習した版（[記録](../experiments/20261125-kanji-talk-b1/README.md)）。重みと辞書は CC BY-SA 4.0、コードはこのリポジトリの MIT。
 
+同じデータで学習した 0.3B は `elvezjp/IXV-LM-Kanji-0.3B` に置く（2026-12-11、ゲート付きで公開）。AJIMEE は上がるが、変換は遅くなる（候補まで出して M3 Ultra で 1 回 0.80 秒、0.1B は 0.53 秒）。メモリの少ない Mac では 0.1B を使う。
+
 - 取り出し：`ime/export_release.py`。学習用のチェックポイントから重みだけを bfloat16 で書き、手元のパスは書き出さない。最初に取り出したとき（段 1）は、取り出したもので AJIMEE-Bench が元と同じ（検算つき 0.68）ことを確かめた。いま置いている版は、取り出したもので検算つき 0.730（float32 のチェックポイントでは 0.735。1 問だけ違う）。
 - モデルカードと NOTICE は `~/ixv-lm-data/release/IXV-LM-Kanji-0.1B/` にあり、そのまま上げる。
 - 使う人は `hf download` で取り、`current.json` の dict に `…/dict`、run と data にそのフォルダを書く。engine.py は、フォルダの直下に model.safetensors があれば、それを読む。
@@ -140,7 +142,8 @@ azooKey（macOS 版）と Zenzai はお手本として読むだけで、コー�
 | 最新の Wikipedia で作り直した辞書（dict-v3）と段 1（kanji-char-0.1b-w2611） | 0.68 | 0.044 |
 | dict-v3 と、段 1 に話し言葉を追加学習したもの（kanji-char-0.1b-talk1、[記録](../experiments/20261125-kanji-talk/README.md)） | 0.705 | — |
 | dict-v3 と、全部を混ぜて最初から学習したもの（kanji-char-0.1b-talk-b1、[記録](../experiments/20261125-kanji-talk-b1/README.md)）、2026-12-03 まで Hugging Face に置いていた版 | 0.730 | 0.034 |
-| dict-v3 と、国会会議録と FineWeb2 の文を足して学習した C1（kanji-char-0.1b-talk-c1、[記録](../experiments/20261126-kanji-new-text/README.md)）、いま Hugging Face に置いている版 | **0.735** | **0.034** |
+| dict-v3 と、国会会議録と FineWeb2 の文を足して学習した C1（kanji-char-0.1b-talk-c1、[記録](../experiments/20261126-kanji-new-text/README.md)）、Hugging Face の IXV-LM-Kanji-0.1B | 0.735 | 0.034 |
+| dict-v3 と、C1 と同じデータで学習した 0.3B（kanji-char-0.3b-talk-c1、[記録](../experiments/20261126-kanji-new-text/README.md)）、Hugging Face の IXV-LM-Kanji-0.3B。いまの変換サーバーの重み | **0.785** | **0.030** |
 
 - 辞書も AJIMEE-Bench も Wikipedia から作っている。問題の文そのものは辞書から外したが、同じ記事のほかの文は入っている。
 - 数とカタカナ語の重みは、AJIMEE-Bench の外れ方を見ながら決めた。この 200 問は、もう手つかずの物差しではない。
