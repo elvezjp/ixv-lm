@@ -27,7 +27,7 @@ from tokenizers import Tokenizer
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "train"))
-from model import LM, ModelConfig  # noqa: E402
+from model import LM, ModelConfig, make_cache, select_cache  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dictfile  # noqa: E402
@@ -280,8 +280,11 @@ class Store:
 
 class Engine:
     def __init__(self, dict_dir, run, data, store_dir, ckpt=None, verify_rounds=6, verify_margin=1.0,
-                 cache=dictfile.CACHE, bits=None, mlx_cache_mb=MLX_CACHE_MB):
+                 cache=dictfile.CACHE, bits=None, mlx_cache_mb=MLX_CACHE_MB, carry=False):
         self.verify_rounds = verify_rounds
+        # carry は、前置き（文脈と読み）の計算を持ち越して、続きの字だけを計算する（速くするため。結果は同じはず）
+        self.carry = carry
+        self._prefix_key, self._prefix_cache, self._scores = None, None, {}
         self.cache = cache
         self.bits = bits
         self.verify_margin = verify_margin  # 直した案は、モデルの確からしさがこれだけ（対数で）上回るときだけ採る
@@ -399,12 +402,30 @@ class Engine:
     def prompt(self, context, kana):
         return self.tokenizer.encode(f"<|ctx|>{context[-40:]}<|read|>{kana}<|out|>").ids
 
+    def prefix(self, context, kana):
+        """前置きの最後の 1 字を除いたところまでを計算した持ち越しと、前置きの最後の字。同じ前置きなら使い回す。"""
+        prompt = self.prompt(context, kana)
+        if self._prefix_key != (context, kana):
+            cache = make_cache(self.model)
+            if len(prompt) > 1:
+                self.model(mx.array([prompt[:-1]]), cache)
+            mx.eval([list(layer.values()) for layer in cache])
+            self._prefix_key, self._prefix_cache, self._scores = (context, kana), cache, {}
+        return [dict(layer) for layer in self._prefix_cache], prompt[-1]
+
+    def continuation(self, context, kana, ids):
+        """前置きの最後の字から ids までの logits（[len(ids)+1, 語彙]）。前置きを持ち越すかどうかで計算の仕方だけが違う。"""
+        if self.carry:
+            cache, last = self.prefix(context, kana)
+            return self.model(mx.array([[last] + ids]), cache)[0]
+        prompt = self.prompt(context, kana)
+        return self.model(mx.array([prompt + ids]))[0, len(prompt) - 1:]
+
     def model_check(self, context, kana, draft, start=0):
         """下書きを 1 回の計算で検算する。start 字目より後ろで最初に食い違った位置と、モデルの字を返す（そろえば None）。"""
-        prompt = self.prompt(context, kana)
         ids = self.tokenizer.encode(draft).ids
         unk = self.tokenizer.token_to_id("<|unk|>")
-        logits = self.model(mx.array([prompt + ids]))[0, len(prompt) - 1:]
+        logits = self.continuation(context, kana, ids)
         best = mx.argmax(logits, axis=-1).tolist()
         pos = 0
         for i, token in enumerate(ids):
@@ -417,29 +438,45 @@ class Engine:
 
     def model_score(self, context, kana, text):
         """モデルから見た text の確からしさ（対数、終わりの印まで）。"""
-        prompt = self.prompt(context, kana)
+        if self.carry:
+            self.prefix(context, kana)
+            if text in self._scores:  # 検算の回ごとに、同じ下書きを何度も測らない
+                return self._scores[text]
         ids = self.tokenizer.encode(text).ids + [self.eot]
-        logits = self.model(mx.array([prompt + ids[:-1]]))[0, len(prompt) - 1:].astype(mx.float32)
+        logits = self.continuation(context, kana, ids[:-1]).astype(mx.float32)
         logp = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
-        return mx.take_along_axis(logp, mx.array(ids)[:, None], axis=-1).sum().item()
+        score = mx.take_along_axis(logp, mx.array(ids)[:, None], axis=-1).sum().item()
+        if self.carry:
+            self._scores[text] = score
+        return score
 
     def model_candidates(self, context, kana, n=5):
         """モデルに書かせた変換をビームで n 個。読みは縛っていない。"""
         prompt = self.prompt(context, kana)
         beams, done = [([], 0.0)], []
+        if self.carry:
+            cache, last = self.prefix(context, kana)
+            feed, rows = [[last]], [0]
         for _ in range(len(kana) + 4):
-            batch = mx.array([prompt + out for out, _ in beams])
-            logp = mx.log(mx.softmax(self.model(batch)[:, -1].astype(mx.float32), axis=-1))
+            if self.carry:
+                # 残ったビームの元の行に持ち越しを並べ替え、各ビームの最後の字だけを計算する
+                cache = select_cache(cache, rows)
+                logits = self.model(mx.array(feed), cache)[:, -1]
+            else:
+                logits = self.model(mx.array([prompt + out for out, _ in beams]))[:, -1]
+            logp = mx.log(mx.softmax(logits.astype(mx.float32), axis=-1))
             top = mx.argsort(-logp, axis=-1)[:, :n].tolist()
             vals = logp.tolist()
-            grown = sorted(((out + [t], s + vals[b][t]) for b, (out, s) in enumerate(beams) for t in top[b]),
+            grown = sorted(((out + [t], s + vals[b][t], b) for b, (out, s) in enumerate(beams) for t in top[b]),
                            key=lambda x: -x[1])
-            beams = []
-            for out, s in grown:
+            beams, rows = [], []
+            for out, s, b in grown:
                 if out[-1] == self.eot:
                     done.append((out[:-1], s))
                 elif len(beams) < n:
                     beams.append((out, s))
+                    rows.append(b)
+            feed = [[out[-1]] for out, _ in beams]
             if not beams or len(done) >= n:
                 break
         texts = []

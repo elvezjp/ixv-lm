@@ -85,8 +85,19 @@ def _intra_chunk_ops(q, k, g, block):
     return mx.concatenate(rows_q, axis=-2), mx.concatenate(rows_k, axis=-2)
 
 
-def kda_chunk(q, k, v, g, beta, chunk_size=32, block_size=8, use_metal=USE_METAL):
-    """チャンク形式。kda_recurrent と同じ値を返し、MLX の自動微分で逆伝播できる。"""
+def kda_step(q, k, v, g, beta, state):
+    """1 字分の再帰。入力は [B, H, D]、beta は [B, H]、state は [B, H, Dk, Dv]。出力と次の状態を返す（変換の生成用）。"""
+    q = q * q.shape[-1] ** -0.5
+    state = state * mx.exp(g)[..., None]
+    error = v - (k[..., None] * state).sum(-2)
+    state = state + (beta[..., None] * k)[..., None] * error[..., None, :]
+    return (q[..., None] * state).sum(-2), state
+
+
+def kda_chunk(q, k, v, g, beta, chunk_size=32, block_size=8, use_metal=USE_METAL, initial_state=None,
+              return_state=False):
+    """チャンク形式。kda_recurrent と同じ値を返し、MLX の自動微分で逆伝播できる。
+    initial_state を渡すと、その状態から続ける。return_state で、最後の状態も返す（変換の生成用。学習では使わない）。"""
     batch, length, heads, key_dim = q.shape
     value_dim = v.shape[-1]
     pad = -length % chunk_size
@@ -120,11 +131,14 @@ def kda_chunk(q, k, v, g, beta, chunk_size=32, block_size=8, use_metal=USE_METAL
     update = decayed_k @ u
     carry = mx.exp(g_last).swapaxes(-1, -2) * mx.eye(key_dim, dtype=k.dtype) - decayed_k @ w
 
-    if use_metal and value_dim % SCAN_TILE == 0 and (key_dim + SCAN_TILE) * key_dim * 4 <= THREADGROUP_BYTES:
+    stateful = initial_state is not None or return_state
+    if not stateful and use_metal and value_dim % SCAN_TILE == 0 and \
+            (key_dim + SCAN_TILE) * key_dim * 4 <= THREADGROUP_BYTES:
         first = mx.zeros_like(update[:, :, :1])
         states = linear_scan(carry, mx.concatenate([first, update[:, :, :-1]], axis=2))
     else:
-        state = mx.zeros((batch, heads, key_dim, value_dim), dtype=mx.float32)
+        state = mx.zeros((batch, heads, key_dim, value_dim), dtype=mx.float32) if initial_state is None \
+            else initial_state
         states = []
         for i in range(chunks):
             states.append(state)
@@ -134,7 +148,9 @@ def kda_chunk(q, k, v, g, beta, chunk_size=32, block_size=8, use_metal=USE_METAL
     new_v = u - w @ states
     out = (q * mx.exp(g)) @ states + a_qk @ new_v
     out = out.transpose(0, 2, 3, 1, 4)
-    return out.reshape(batch, length + pad, heads, value_dim)[:, :length]
+    out = out.reshape(batch, length + pad, heads, value_dim)[:, :length]
+    # 埋めた位置は k が 0、減衰が 0 なので、最後のチャンクの後の状態は、埋める前の最後の字の後の状態と同じ
+    return (out, state) if return_state else out
 
 
 def l2_normalize(x, eps=1e-6):
@@ -153,10 +169,16 @@ class ShortConv(nn.Module):
         bound = size**-0.5
         self.weight = mx.random.uniform(-bound, bound, (size, channels))
 
-    def __call__(self, x):
+    def __call__(self, x, cache=None, key=None):
+        """cache（辞書）を渡すと、前の呼び出しの最後の size-1 字を頭に付けて続ける。"""
         size = self.weight.shape[0]
-        padded = mx.pad(x, [(0, 0), (size - 1, 0), (0, 0)])
         length = x.shape[1]
+        if cache is not None and key in cache:
+            padded = mx.concatenate([cache[key].astype(x.dtype), x], axis=1)
+        else:
+            padded = mx.pad(x, [(0, 0), (size - 1, 0), (0, 0)])
+        if cache is not None:
+            cache[key] = padded[:, -(size - 1):]
         weight = self.weight.astype(x.dtype)
         return nn.silu(sum(padded[:, i : i + length] * weight[i] for i in range(size)))
 
@@ -185,16 +207,23 @@ class KimiDeltaAttention(nn.Module):
         self.o_norm = RMSNorm(self.head_dim, eps=1e-5)
         self.o_proj = Linear(inner, dim, bias=False)
 
-    def __call__(self, x):
+    def __call__(self, x, cache=None):
+        """cache（辞書）を渡すと、状態を持ち越して続きから計算する（変換の生成用）。"""
         batch, length, _ = x.shape
         shape = (batch, length, self.n_heads, self.head_dim)
         # 状態の計算は誤差が積もるので、行列積の型によらず float32 で行う
         wide = mx.float32
-        q = l2_normalize(self.q_conv(self.q_proj(x)).astype(wide).reshape(shape))
-        k = l2_normalize(self.k_conv(self.k_proj(x)).astype(wide).reshape(shape))
-        v = self.v_conv(self.v_proj(x)).astype(wide).reshape(shape)
+        q = l2_normalize(self.q_conv(self.q_proj(x), cache, "q").astype(wide).reshape(shape))
+        k = l2_normalize(self.k_conv(self.k_proj(x), cache, "k").astype(wide).reshape(shape))
+        v = self.v_conv(self.v_proj(x), cache, "v").astype(wide).reshape(shape)
         g = kda_gate(self.f_up(self.f_down(x)).astype(wide).reshape(shape), self.a_log, self.dt_bias)
         beta = mx.sigmoid(self.b_proj(x).astype(wide))
-        out = kda_chunk(q, k, v, g, beta)
+        if cache is None:
+            out = kda_chunk(q, k, v, g, beta)
+        elif length == 1 and "state" in cache:
+            out, cache["state"] = kda_step(q[:, 0], k[:, 0], v[:, 0], g[:, 0], beta[:, 0], cache["state"])
+            out = out[:, None]
+        else:
+            out, cache["state"] = kda_chunk(q, k, v, g, beta, initial_state=cache.get("state"), return_state=True)
         gate = mx.sigmoid(self.g_up(self.g_down(x)).astype(wide).reshape(shape))
         return self.o_proj((self.o_norm(out) * gate).reshape(batch, length, -1).astype(x.dtype))

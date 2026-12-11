@@ -42,6 +42,8 @@ def main():
     parser.add_argument("--bits", type=int, choices=[0, 4, 8], default=8,
                         help="線形層の重みのビット数。0 は量子化しない。8 は量子化しないものと変換が同じだった（elvezjp/ixv-lm#1）")
     parser.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto")
+    parser.add_argument("--carry", action=argparse.BooleanOptionalAction, default=True,
+                        help="前置きの計算を持ち越す（elvezjp/ixv-lm#10）。--no-carry で前の計算の仕方に戻す")
     parser.add_argument("--gpu", action="store_true", help="--device gpu と同じ（前の書き方）")
     args = parser.parse_args()
     if args.gpu:
@@ -63,7 +65,8 @@ def main():
         return name
 
     pick_device()
-    engine = Engine(args.dict, args.run, args.data, args.store, args.ckpt, bits=args.bits or None)
+    engine = Engine(args.dict, args.run, args.data, args.store, args.ckpt, bits=args.bits or None,
+                    carry=args.carry)
 
     home = str(Path.home())
 
