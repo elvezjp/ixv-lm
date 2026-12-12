@@ -136,7 +136,7 @@ WIKI_TAG_DROP = re.compile(r"<(ref|math|gallery|timeline|score|syntaxhighlight|s
 
 
 def wiki_template(match):
-    # リンクの中の | では区切らない（{{要出典範囲|[[東京都|東京]]は…}} が割れないように。elvezjp/ixv-lm#8）
+    # リンクの中の | では区切らない（{{要出典範囲|[[東京都|東京]]は…}} が割れないように）
     body = re.sub(r"\[\[[^\[\]]*\]\]", lambda m: m.group().replace("|", "\x00"), match.group(1))
     parts = [p.strip().replace("\x00", "|") for p in body.split("|")]
     name = parts[0].strip().lower().replace(" ", "_")

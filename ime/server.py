@@ -12,9 +12,9 @@ POST /forget → 学習を全部消す。GET /status → 重み・辞書・使�
 --device auto（既定）は、ふだんは GPU、train.py が動いている間は CPU で計算する（学習と GPU を重ねない）。
 中身は ime/engine.py（辞書の下書き → モデルの検算 → 文節ごとの候補）。
 MLX は読み込んだスレッドでしか動かないので、1 本のスレッドで順に受ける。
-そのため、受けた接続には短いタイムアウトと本文の大きさの上限を付け、1 件で全体が止まらないようにする（elvezjp/ixv-lm#7）。
+そのため、受けた接続には短いタイムアウトと本文の大きさの上限を付け、1 件で全体が止まらないようにする。
 Web ページから呼ばれないよう、Host が 127.0.0.1 か localhost でないもの、Origin が付いたもの、
-POST で Content-Type が application/json でないものは断る（elvezjp/ixv-lm#4）。
+POST で Content-Type が application/json でないものは断る。
 """
 import argparse
 import json

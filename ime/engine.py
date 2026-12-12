@@ -168,7 +168,7 @@ def special_candidates(kana, now=None):
 
 USER_HEADER = "# 読み（ひらがなかカタカナ）<TAB>変換。# で始まる行は飛ばす。UTF-8 で保存する\n"
 MAX_LEARN = 64  # 覚える読みと変換の長さの上限（字）
-SHORT_READING = 2  # この字数までの読み（ね、が など）は、覚えたものを弱く効かせる（elvezjp/ixv-lm#11）
+SHORT_READING = 2  # この字数までの読み（ね、が など）は、覚えたものを弱く効かせる
 
 
 def learned_bonus(kana, n):
@@ -177,7 +177,7 @@ def learned_bonus(kana, n):
 
 
 def read_lines(path, name):
-    """TSV を行ごとに読む。UTF-8 で読めない行は飛ばし、数をログに出す（elvezjp/ixv-lm#6）。"""
+    """TSV を行ごとに読む。UTF-8 で読めない行は飛ばし、数をログに出す。"""
     lines, bad = [], 0
     for raw in path.read_bytes().splitlines():
         try:
@@ -191,7 +191,7 @@ def read_lines(path, name):
 
 class Store:
     """学習とユーザー辞書。TSV のファイルを、変わっていたら読み直す。
-    壊れた行やファイルがあっても、変換は止めない（elvezjp/ixv-lm#5、#6）。"""
+    壊れた行やファイルがあっても、変換は止めない。"""
 
     def __init__(self, folder):
         self.folder = folder
@@ -213,7 +213,7 @@ class Store:
             return None
 
     def reload_history(self):
-        """history.tsv が変わっていたら読み直す。手で直した記録も、動かし直さずに効く（elvezjp/ixv-lm#11）。"""
+        """history.tsv が変わっていたら読み直す。手で直した記録も、動かし直さずに効く。"""
         mtime = self.mtime(self.history_path)
         if mtime == self.history_mtime:
             return
@@ -253,7 +253,7 @@ class Store:
         return self.user
 
     def learn(self, kana, surface):
-        """覚える。タブや改行の入ったもの、長すぎるもの、空のものは捨てる（elvezjp/ixv-lm#5）。"""
+        """覚える。タブや改行の入ったもの、長すぎるもの、空のものは捨てる。"""
         kana, surface = kata(str(kana)), str(surface)
         if not kana or not surface or len(kana) > MAX_LEARN or len(surface) > MAX_LEARN \
                 or any(c in s for s in (kana, surface) for c in "\t\r\n"):

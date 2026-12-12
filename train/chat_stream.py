@@ -2,7 +2,7 @@
 
 例: chat_stream.py --run ~/ixv-lm-data/models/ixv-lm-0.1b-chat-v0
 モデルのコード（model.py、chat_format.py など）は --code から読む。省略すると <run>/code を使う。
-会話の書式は run の config.json の args.chat_format に合わせる（ないときは plain。chat.py と同じ、elvezjp/ixv-lm#10）。
+会話の書式は run の config.json の args.chat_format に合わせる（ないときは plain。chat.py と同じ）。
 空行で終了、/reset で会話をやり直す。--prompt を付けると1回だけ答えて終わる。
 """
 import argparse
