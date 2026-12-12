@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clean  # noqa: E402
 
 CASES = [
-    # テンプレートの中のパイプ付きリンク（elvezjp/ixv-lm#8）
+    # テンプレートの中のパイプ付きリンク
     ("{{要出典範囲|[[東京都|東京]]は日本の首都である|date=2020年1月}}。次の文。", "東京は日本の首都である。次の文。"),
     ("{{lang|en|[[Tokyo|Tokyo City]]}}", "Tokyo City"),
     # リンクの中のテンプレート

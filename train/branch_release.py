@@ -25,7 +25,7 @@ def alive(pid):
 
 
 def replace(args, name, value):
-    """引数を置き換える。なければ末尾に足す（elvezjp/ixv-lm#9）。"""
+    """引数を置き換える。なければ末尾に足す。"""
     if name in args:
         args[args.index(name) + 1] = str(value)
     else:
